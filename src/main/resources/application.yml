@@ -1,0 +1,24 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sharingjdbc-study
+  # 关键：使用 ShardingSphere 驱动替代原生 MySQL 驱动
+  # 应用层看到的是一个"虚拟数据源"，ShardingJDBC 在底层做路由
+  datasource:
+    driver-class-name: org.apache.shardingsphere.driver.ShardingSphereDriver
+    url: jdbc:shardingsphere:classpath:shardingsphere.yml
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 关闭一级缓存，方便观察每次查询的实际路由
+    local-cache-scope: statement
+  global-config:
+    db-config:
+      id-type: assign_id  # 使用雪花算法生成ID
+
+logging:
+  level:
+    com.study.sharding: debug

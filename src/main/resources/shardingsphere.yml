@@ -1,0 +1,172 @@
+# ============================================================
+# ShardingSphere JDBC 分库分表规则配置
+#
+# 学习要点：
+#   1. dataSources 定义物理数据源
+#   2. rules 中的 tables 定义逻辑表到物理表的映射
+#   3. databaseStrategy 控制数据路由到哪个库
+#   4. tableStrategy 控制数据路由到哪张表
+#   5. broadcastTables 定义广播表(数据同步到所有库)
+# ============================================================
+
+dataSources:
+  ds_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://127.0.0.1:3306/hmdp_0?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+  ds_1:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://127.0.0.1:3306/hmdp_1?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+
+rules:
+  - !SHARDING
+    tables:
+
+      # ========== Phase 1: tb_user ==========
+      # 分片策略：库和表都按 id % 2 路由
+      # 效果：id为偶数 → ds_0.tb_user_0，id为奇数 → ds_1.tb_user_1
+      tb_user:
+        actualDataNodes: ds_${0..1}.tb_user_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: database_user_mod
+        tableStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: table_user_inline
+
+      # ========== Phase 2: tb_user_phone ==========
+      # 分片策略：库用 HASH_MOD，表用 INLINE(对phone的hashCode取模)
+      # 效果：手机号经过哈希后均匀分散到2库2表
+      tb_user_phone:
+        actualDataNodes: ds_${0..1}.tb_user_phone_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: phone
+            shardingAlgorithmName: database_phone_hash_mod
+        tableStrategy:
+          standard:
+            shardingColumn: phone
+            shardingAlgorithmName: table_phone_inline
+
+      # ========== Phase 3a: tb_voucher ==========
+      # 分片策略：与tb_user相同，按 id % 2
+      tb_voucher:
+        actualDataNodes: ds_${0..1}.tb_voucher_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: database_voucher_mod
+        tableStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: table_voucher_inline
+
+      # ========== Phase 3b: tb_seckill_voucher ==========
+      # 分片策略：使用 intdiv(2)%2 的表达式
+      # 效果：连续ID两两一组映射到同一张表，再跨组交替
+      tb_seckill_voucher:
+        actualDataNodes: ds_${0..1}.tb_seckill_voucher_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: voucher_id
+            shardingAlgorithmName: database_seckill_mod
+        tableStrategy:
+          standard:
+            shardingColumn: voucher_id
+            shardingAlgorithmName: table_seckill_inline
+
+      # ========== Phase 4: tb_voucher_order ==========
+      # 分片策略：库键和表键不同！
+      #   - 按 user_id 分库（同一用户的订单在同一库）
+      #   - 按 voucher_id 分表（同一优惠券的订单在同一表）
+      #   这是最复杂的场景，查询时必须同时带两个键才能精确路由
+      tb_voucher_order:
+        actualDataNodes: ds_${0..1}.tb_voucher_order_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: user_id
+            shardingAlgorithmName: database_order_mod
+        tableStrategy:
+          standard:
+            shardingColumn: voucher_id
+            shardingAlgorithmName: table_order_mod
+
+    # ========== Phase 5: 广播表 ==========
+    # 广播表不分片，写入时自动同步到所有数据源
+    # 适用于数据量小、变更少、需要频繁与分片表关联查询的表
+    broadcastTables:
+      - tb_shop
+
+    shardingAlgorithms:
+      # --- tb_user ---
+      database_user_mod:
+        type: MOD
+        props:
+          sharding-count: 2
+      table_user_inline:
+        type: INLINE
+        props:
+          algorithm-expression: tb_user_${id % 2}
+
+      # --- tb_user_phone ---
+      database_phone_hash_mod:
+        type: HASH_MOD
+        props:
+          sharding-count: 2
+      table_phone_inline:
+        type: INLINE
+        # phone是字符串，需要先取hashCode再取模
+        # Math.abs 防止负数
+        props:
+          algorithm-expression: tb_user_phone_${Math.abs(phone.hashCode()) % 2}
+
+      # --- tb_voucher ---
+      database_voucher_mod:
+        type: MOD
+        props:
+          sharding-count: 2
+      table_voucher_inline:
+        type: INLINE
+        props:
+          algorithm-expression: tb_voucher_${id % 2}
+
+      # --- tb_seckill_voucher ---
+      database_seckill_mod:
+        type: MOD
+        props:
+          sharding-count: 2
+      table_seckill_inline:
+        type: INLINE
+        # intdiv(2) % 2: 先除2取整再对2取模
+        # id=1 → 0%2=0, id=2 → 1%2=1, id=3 → 1%2=1, id=4 → 2%2=0
+        props:
+          algorithm-expression: tb_seckill_voucher_${(voucher_id.intdiv(2)) % 2}
+
+      # --- tb_voucher_order ---
+      database_order_mod:
+        type: MOD
+        props:
+          sharding-count: 2
+      table_order_mod:
+        type: MOD
+        props:
+          sharding-count: 2
+
+# 全局属性
+props:
+  sql-show: true  # 开启SQL路由日志，观察ShardingJDBC如何路由

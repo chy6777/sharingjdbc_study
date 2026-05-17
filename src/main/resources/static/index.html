@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShardingJDBC 分库分表学习平台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d28;
+            --surface-2: #232736;
+            --border: #2e3348;
+            --accent: #22c55e;
+            --accent-dim: #16a34a;
+            --accent-bg: rgba(34,197,94,0.08);
+            --text: #e2e8f0;
+            --text-muted: #64748b;
+            --text-dim: #475569;
+            --danger: #ef4444;
+            --warn: #f59e0b;
+            --info: #3b82f6;
+            --font-body: 'DM Sans', system-ui, sans-serif;
+            --font-mono: 'DM Mono', 'Courier New', monospace;
+            --radius: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        nav {
+            width: 260px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            padding: 24px 0;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        nav h1 {
+            font-size: 15px;
+            font-weight: 700;
+            padding: 0 20px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 16px;
+            letter-spacing: 0.5px;
+            color: var(--accent);
+        }
+
+        nav h1 span { color: var(--text-muted); font-weight: 400; font-size: 12px; display: block; margin-top: 4px; }
+
+        .nav-item {
+            display: block;
+            padding: 10px 20px;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+            font-family: var(--font-body);
+        }
+
+        .nav-item:hover { color: var(--text); background: var(--surface-2); }
+        .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-bg); }
+        .nav-item .tag {
+            display: inline-block;
+            font-size: 10px;
+            font-family: var(--font-mono);
+            padding: 1px 6px;
+            border-radius: 3px;
+            background: var(--surface-2);
+            color: var(--text-dim);
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        .nav-item.active .tag { background: rgba(34,197,94,0.15); color: var(--accent); }
+
+        /* Main */
+        main { flex: 1; padding: 32px 40px; max-width: 960px; }
+
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+        h2 .phase { color: var(--accent); font-family: var(--font-mono); font-size: 14px; }
+
+        .desc {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.7;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: var(--surface);
+            border-radius: var(--radius);
+            border-left: 3px solid var(--accent);
+        }
+
+        .desc code {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            background: var(--surface-2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: var(--accent);
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 14px;
+            color: var(--text);
+        }
+
+        /* Forms */
+        .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+
+        input, button, select {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            padding: 8px 12px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        input:focus { border-color: var(--accent); }
+        input::placeholder { color: var(--text-dim); }
+
+        button {
+            background: var(--accent);
+            color: #000;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            padding: 8px 18px;
+            transition: background 0.15s;
+        }
+
+        button:hover { background: var(--accent-dim); }
+        button.secondary { background: var(--surface-2); color: var(--text-muted); }
+        button.secondary:hover { background: var(--border); color: var(--text); }
+
+        /* Results */
+        .result-box {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 400px;
+            overflow-y: auto;
+            color: var(--text-muted);
+            min-height: 40px;
+        }
+
+        .result-box .ok { color: var(--accent); }
+        .result-box .err { color: var(--danger); }
+        .result-box .key { color: var(--info); }
+
+        .log-line {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+
+        .tip {
+            font-size: 12px;
+            color: var(--warn);
+            margin-top: 10px;
+            padding: 10px 14px;
+            background: rgba(245,158,11,0.06);
+            border-radius: var(--radius);
+            border-left: 3px solid var(--warn);
+        }
+
+        .btn-group { display: flex; gap: 8px; margin-top: 6px; }
+    </style>
+</head>
+<body>
+<nav>
+    <h1>ShardingJDBC<span>分库分表学习平台</span></h1>
+    <div class="nav-item active" onclick="switchTab('overview')">项目概览</div>
+    <div class="nav-item" onclick="switchTab('user')">tb_user <span class="tag">MOD</span></div>
+    <div class="nav-item" onclick="switchTab('phone')">tb_user_phone <span class="tag">HASH_MOD</span></div>
+    <div class="nav-item" onclick="switchTab('voucher')">tb_voucher <span class="tag">MOD</span></div>
+    <div class="nav-item" onclick="switchTab('seckill')">tb_seckill_voucher <span class="tag">INLINE</span></div>
+    <div class="nav-item" onclick="switchTab('order')">tb_voucher_order <span class="tag">双分片键</span></div>
+    <div class="nav-item" onclick="switchTab('shop')">tb_shop <span class="tag">广播表</span></div>
+</nav>
+
+<main>
+    <!-- ==================== 概览 ==================== -->
+    <div id="sec-overview" class="section active">
+        <h2>ShardingJDBC 分库分表学习 <span class="phase">v1.0</span></h2>
+        <div class="desc">
+            本项目使用 <code>ShardingSphere JDBC 5.3.2</code> 实现 2 库 2 表 的分库分表架构。
+            物理结构为 <code>hmdp_0 / hmdp_1</code> 两个数据库，每库各有 <code>tb_xxx_0 / tb_xxx_1</code> 两张物理表。
+            应用层只操作逻辑表名，ShardingJDBC 自动路由到正确的物理分片。<br><br>
+            <strong>学习路径：</strong>按左侧导航从上到下，每个Tab对应一种分片策略。
+            插入数据后，观察控制台的 <code>SQL</code> 日志，然后到 MySQL 中直接查询验证数据分布。
+        </div>
+        <div class="card">
+            <h3>分片策略一览</h3>
+            <div class="log-line"><strong style="color:var(--text)">Phase 1</strong> — tb_user: id % 2 → 库, id % 2 → 表（最基础）</div>
+            <div class="log-line"><strong style="color:var(--text)">Phase 2</strong> — tb_user_phone: hashCode(phone) % 2 → 库/表（字符串分片键）</div>
+            <div class="log-line"><strong style="color:var(--text)">Phase 3a</strong> — tb_voucher: id % 2（与Phase 1对比）</div>
+            <div class="log-line"><strong style="color:var(--text)">Phase 3b</strong> — tb_seckill_voucher: intdiv(2) % 2（连续ID分组路由）</div>
+            <div class="log-line"><strong style="color:var(--text)">Phase 4</strong> — tb_voucher_order: user_id分库 + voucher_id分表（双分片键）</div>
+            <div class="log-line"><strong style="color:var(--text)">Phase 5</strong> — tb_shop: 广播表，不分片，写入同步所有库</div>
+        </div>
+        <div class="tip">
+            验证方法：插入数据后，分别执行 <code>SELECT * FROM hmdp_0.tb_user_0</code> 和 <code>SELECT * FROM hmdp_1.tb_user_1</code>，观察数据落在哪张表。
+        </div>
+    </div>
+
+    <!-- ==================== Phase 1: User ==================== -->
+    <div id="sec-user" class="section">
+        <h2>tb_user <span class="phase">Phase 1 — MOD分片</span></h2>
+        <div class="desc">
+            分片键: <code>id</code><br>
+            路由规则: <code>ds_${id % 2}</code> . <code>tb_user_${id % 2}</code><br>
+            这是最简单的分片策略。id为偶数的数据落入库0/表0，奇数落入库1/表1。
+            尝试插入几条数据，然后到两个库中验证分布。
+        </div>
+        <div class="card">
+            <h3>创建用户</h3>
+            <div class="form-row">
+                <input id="u-phone" placeholder="手机号 13800138000" style="width:160px">
+                <input id="u-name" placeholder="昵称" style="width:120px">
+                <button onclick="createUser()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按 ID 查询（精确路由，只查1张表）</h3>
+            <div class="form-row">
+                <input id="u-id" placeholder="用户ID" style="width:240px">
+                <button onclick="queryUser()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部（全库扫描，查4张表）</h3>
+            <div class="btn-group">
+                <button class="secondary" onclick="listUsers()">查询全部</button>
+            </div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="user-result" class="result-box">等待操作...</div></div>
+        <div class="tip">验证: 在 MySQL 中执行 <code>SELECT * FROM hmdp_0.tb_user_0</code> 和 <code>hmdp_1.tb_user_1</code> 看数据分布</div>
+    </div>
+
+    <!-- ==================== Phase 2: UserPhone ==================== -->
+    <div id="sec-phone" class="section">
+        <h2>tb_user_phone <span class="phase">Phase 2 — HASH_MOD分片</span></h2>
+        <div class="desc">
+            分片键: <code>phone</code>（字符串类型）<br>
+            库路由: <code>ds_${hashCode(phone) % 2}</code>（HASH_MOD算法）<br>
+            表路由: <code>tb_user_phone_${Math.abs(phone.hashCode()) % 2}</code>（INLINE表达式）<br>
+            字符串不能直接取模，需要先 <code>hashCode()</code> 再取模。相同手机号一定路由到同一分片。
+            试着用不同手机号插入，观察分布。
+        </div>
+        <div class="card">
+            <h3>创建手机号记录</h3>
+            <div class="form-row">
+                <input id="p-phone" placeholder="手机号" style="width:160px">
+                <input id="p-uid" placeholder="关联用户ID" style="width:200px">
+                <button onclick="createPhone()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按手机号查询</h3>
+            <div class="form-row">
+                <input id="p-query" placeholder="手机号" style="width:160px">
+                <button onclick="queryPhone()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部</h3>
+            <div class="btn-group"><button class="secondary" onclick="listPhones()">查询全部</button></div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="phone-result" class="result-box">等待操作...</div></div>
+        <div class="tip">验证: 对比 <code>hmdp_0.tb_user_phone_0</code> 和 <code>hmdp_1.tb_user_phone_1</code> 的数据</div>
+    </div>
+
+    <!-- ==================== Phase 3a: Voucher ==================== -->
+    <div id="sec-voucher" class="section">
+        <h2>tb_voucher <span class="phase">Phase 3a — MOD分片</span></h2>
+        <div class="desc">
+            分片键: <code>id</code>，与 tb_user 策略相同。<br>
+            学习目的：对比同一策略在不同表上的表现，理解"分片策略可复用"的概念。
+        </div>
+        <div class="card">
+            <h3>创建优惠券</h3>
+            <div class="form-row">
+                <input id="v-shop" placeholder="商铺ID" style="width:100px">
+                <input id="v-title" placeholder="标题" style="width:200px">
+                <input id="v-pay" placeholder="支付金额(分)" style="width:120px">
+                <button onclick="createVoucher()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按 ID 查询</h3>
+            <div class="form-row">
+                <input id="v-id" placeholder="优惠券ID" style="width:240px">
+                <button onclick="queryVoucher()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部</h3>
+            <div class="btn-group"><button class="secondary" onclick="listVouchers()">查询全部</button></div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="voucher-result" class="result-box">等待操作...</div></div>
+    </div>
+
+    <!-- ==================== Phase 3b: SeckillVoucher ==================== -->
+    <div id="sec-seckill" class="section">
+        <h2>tb_seckill_voucher <span class="phase">Phase 3b — INLINE(intdiv)分片</span></h2>
+        <div class="desc">
+            分片键: <code>voucher_id</code><br>
+            路由表达式: <code>tb_seckill_voucher_${(voucher_id.intdiv(2)) % 2}</code><br>
+            与普通的 <code>% 2</code> 不同，<code>intdiv(2) % 2</code> 会将连续ID两两分组：<br>
+            <code>id=1 → 表0</code>，<code>id=2 → 表1</code>，<code>id=3 → 表1</code>，<code>id=4 → 表0</code>...<br>
+            这样连续的两个ID会落在不同的表中，适合需要按范围查询连续ID的场景。
+        </div>
+        <div class="card">
+            <h3>创建秒杀优惠券</h3>
+            <div class="form-row">
+                <input id="sv-vid" placeholder="关联优惠券ID" style="width:160px">
+                <input id="sv-stock" placeholder="库存" style="width:100px">
+                <button onclick="createSeckill()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按 voucher_id 查询</h3>
+            <div class="form-row">
+                <input id="sv-query" placeholder="voucher_id" style="width:200px">
+                <button onclick="querySeckill()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部</h3>
+            <div class="btn-group"><button class="secondary" onclick="listSeckills()">查询全部</button></div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="seckill-result" class="result-box">等待操作...</div></div>
+        <div class="tip">练习: 插入 voucher_id 为 1,2,3,4 的数据，然后在 MySQL 中查询 tb_seckill_voucher_0 和 tb_seckill_voucher_1，验证路由规律</div>
+    </div>
+
+    <!-- ==================== Phase 4: Order ==================== -->
+    <div id="sec-order" class="section">
+        <h2>tb_voucher_order <span class="phase">Phase 4 — 双分片键</span></h2>
+        <div class="desc">
+            <strong>这是最复杂的场景。</strong><br>
+            库分片键: <code>user_id</code>（<code>user_id % 2</code> 决定去哪个库）<br>
+            表分片键: <code>voucher_id</code>（<code>voucher_id % 2</code> 决定去哪张表）<br><br>
+            学习要点：<br>
+            1. 只带 <code>user_id</code> 查询 → 路由到正确库，但需扫描该库两张表<br>
+            2. 只带 <code>voucher_id</code> 查询 → 路由到正确表，但需扫描两个库<br>
+            3. 同时带两个键 → 精确路由到1库1表（最高效）<br>
+            4. 两个都不带 → 全库全表扫描（最慢）
+        </div>
+        <div class="card">
+            <h3>创建订单</h3>
+            <div class="form-row">
+                <input id="o-uid" placeholder="用户ID" style="width:200px">
+                <input id="o-vid" placeholder="优惠券ID" style="width:200px">
+                <button onclick="createOrder()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>精确查询（最优：同时带两个分片键）</h3>
+            <div class="form-row">
+                <input id="o-quid" placeholder="用户ID" style="width:200px">
+                <input id="o-qvid" placeholder="优惠券ID" style="width:200px">
+                <button onclick="queryOrderExact()">精确查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按 userId 查询（路由到1库，扫描2张表）</h3>
+            <div class="form-row">
+                <input id="o-quid2" placeholder="用户ID" style="width:200px">
+                <button onclick="queryOrderByUser()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部（全库扫描）</h3>
+            <div class="btn-group"><button class="secondary" onclick="listOrders()">查询全部</button></div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="order-result" class="result-box">等待操作...</div></div>
+        <div class="tip">
+            核心练习: 观察控制台SQL日志中 <code>actual SQL</code> 部分，精确查询只执行了1条SQL，
+            而按userId查询可能执行了2条(同一库的两张表)，全量查询执行了4条。
+        </div>
+    </div>
+
+    <!-- ==================== Phase 5: Shop ==================== -->
+    <div id="sec-shop" class="section">
+        <h2>tb_shop <span class="phase">Phase 5 — 广播表</span></h2>
+        <div class="desc">
+            <strong>广播表不分片</strong>，每条数据会同步写入所有数据源（hmdp_0 和 hmdp_1）。<br>
+            适用于数据量小、很少变更、但需要与分片表做 JOIN 的场景（如店铺表、类型表等）。<br><br>
+            学习要点：<br>
+            1. INSERT 时观察日志：ShardingJDBC 向每个库都发送了一条 INSERT<br>
+            2. UPDATE/DELETE 同样同步到所有库<br>
+            3. SELECT 只从一个库读取（因为各库数据一样）<br>
+            4. 广播表与分片表 JOIN 不会跨库查询
+        </div>
+        <div class="card">
+            <h3>创建商铺（会同步到两个库）</h3>
+            <div class="form-row">
+                <input id="s-name" placeholder="商铺名称" style="width:160px">
+                <input id="s-addr" placeholder="地址" style="width:200px">
+                <input id="s-price" placeholder="均价" style="width:100px">
+                <button onclick="createShop()">插入</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>按 ID 查询</h3>
+            <div class="form-row">
+                <input id="s-id" placeholder="商铺ID" style="width:240px">
+                <button onclick="queryShop()">查询</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>查询全部</h3>
+            <div class="btn-group"><button class="secondary" onclick="listShops()">查询全部</button></div>
+        </div>
+        <div class="card"><h3>结果</h3><div id="shop-result" class="result-box">等待操作...</div></div>
+        <div class="tip">验证: 在 hmdp_0 和 hmdp_1 中分别查询 <code>SELECT * FROM tb_shop</code>，数据完全一致</div>
+    </div>
+</main>
+
+<script>
+    // ===== Tab switching =====
+    function switchTab(name) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById('sec-' + name).classList.add('active');
+        event.target.closest('.nav-item').classList.add('active');
+    }
+
+    // ===== HTTP helper =====
+    async function api(method, url, body) {
+        const opts = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        return await res.json();
+    }
+
+    function show(elId, data) {
+        const el = document.getElementById(elId);
+        el.innerHTML = '<span class="ok">' + JSON.stringify(data, null, 2) + '</span>';
+    }
+
+    function err(elId, msg) {
+        document.getElementById(elId).innerHTML = '<span class="err">' + msg + '</span>';
+    }
+
+    // ===== Phase 1: User =====
+    async function createUser() {
+        try {
+            const d = await api('POST', '/api/user', {
+                phone: document.getElementById('u-phone').value,
+                nickName: document.getElementById('u-name').value
+            });
+            show('user-result', d);
+        } catch(e) { err('user-result', e.message); }
+    }
+    async function queryUser() {
+        try {
+            const d = await api('GET', '/api/user/' + document.getElementById('u-id').value);
+            show('user-result', d);
+        } catch(e) { err('user-result', e.message); }
+    }
+    async function listUsers() {
+        try {
+            const d = await api('GET', '/api/user');
+            show('user-result', d);
+        } catch(e) { err('user-result', e.message); }
+    }
+
+    // ===== Phase 2: Phone =====
+    async function createPhone() {
+        try {
+            const d = await api('POST', '/api/user-phone', {
+                phone: document.getElementById('p-phone').value,
+                userId: document.getElementById('p-uid').value
+            });
+            show('phone-result', d);
+        } catch(e) { err('phone-result', e.message); }
+    }
+    async function queryPhone() {
+        try {
+            const d = await api('GET', '/api/user-phone/phone/' + document.getElementById('p-query').value);
+            show('phone-result', d);
+        } catch(e) { err('phone-result', e.message); }
+    }
+    async function listPhones() {
+        try {
+            const d = await api('GET', '/api/user-phone');
+            show('phone-result', d);
+        } catch(e) { err('phone-result', e.message); }
+    }
+
+    // ===== Phase 3a: Voucher =====
+    async function createVoucher() {
+        try {
+            const d = await api('POST', '/api/voucher', {
+                shopId: Number(document.getElementById('v-shop').value),
+                title: document.getElementById('v-title').value,
+                payValue: Number(document.getElementById('v-pay').value),
+                actualValue: Number(document.getElementById('v-pay').value) - 100,
+                type: 1, status: 1
+            });
+            show('voucher-result', d);
+        } catch(e) { err('voucher-result', e.message); }
+    }
+    async function queryVoucher() {
+        try {
+            const d = await api('GET', '/api/voucher/' + document.getElementById('v-id').value);
+            show('voucher-result', d);
+        } catch(e) { err('voucher-result', e.message); }
+    }
+    async function listVouchers() {
+        try {
+            const d = await api('GET', '/api/voucher');
+            show('voucher-result', d);
+        } catch(e) { err('voucher-result', e.message); }
+    }
+
+    // ===== Phase 3b: Seckill =====
+    async function createSeckill() {
+        try {
+            const vid = Number(document.getElementById('sv-vid').value);
+            const stock = Number(document.getElementById('sv-stock').value);
+            const d = await api('POST', '/api/seckill-voucher', {
+                voucherId: vid, initStock: stock, stock: stock
+            });
+            show('seckill-result', d);
+        } catch(e) { err('seckill-result', e.message); }
+    }
+    async function querySeckill() {
+        try {
+            const d = await api('GET', '/api/seckill-voucher/' + document.getElementById('sv-query').value);
+            show('seckill-result', d);
+        } catch(e) { err('seckill-result', e.message); }
+    }
+    async function listSeckills() {
+        try {
+            const d = await api('GET', '/api/seckill-voucher');
+            show('seckill-result', d);
+        } catch(e) { err('seckill-result', e.message); }
+    }
+
+    // ===== Phase 4: Order =====
+    async function createOrder() {
+        try {
+            const d = await api('POST', '/api/order', {
+                userId: Number(document.getElementById('o-uid').value),
+                voucherId: Number(document.getElementById('o-vid').value),
+                status: 1
+            });
+            show('order-result', d);
+        } catch(e) { err('order-result', e.message); }
+    }
+    async function queryOrderExact() {
+        try {
+            const uid = document.getElementById('o-quid').value;
+            const vid = document.getElementById('o-qvid').value;
+            const d = await api('GET', '/api/order/query?userId=' + uid + '&voucherId=' + vid);
+            show('order-result', d);
+        } catch(e) { err('order-result', e.message); }
+    }
+    async function queryOrderByUser() {
+        try {
+            const d = await api('GET', '/api/order/user/' + document.getElementById('o-quid2').value);
+            show('order-result', d);
+        } catch(e) { err('order-result', e.message); }
+    }
+    async function listOrders() {
+        try {
+            const d = await api('GET', '/api/order');
+            show('order-result', d);
+        } catch(e) { err('order-result', e.message); }
+    }
+
+    // ===== Phase 5: Shop =====
+    async function createShop() {
+        try {
+            const d = await api('POST', '/api/shop', {
+                name: document.getElementById('s-name').value,
+                typeId: 1, images: '/img/test.jpg', area: '默认',
+                address: document.getElementById('s-addr').value,
+                x: 120.0, y: 30.0,
+                avgPrice: Number(document.getElementById('s-price').value),
+                sold: 0, comments: 0, score: 45
+            });
+            show('shop-result', d);
+        } catch(e) { err('shop-result', e.message); }
+    }
+    async function queryShop() {
+        try {
+            const d = await api('GET', '/api/shop/' + document.getElementById('s-id').value);
+            show('shop-result', d);
+        } catch(e) { err('shop-result', e.message); }
+    }
+    async function listShops() {
+        try {
+            const d = await api('GET', '/api/shop');
+            show('shop-result', d);
+        } catch(e) { err('shop-result', e.message); }
+    }
+</script>
+</body>
+</html>
