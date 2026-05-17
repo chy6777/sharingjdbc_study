@@ -1,5 +1,3 @@
-<div align="center">
-
 # ShardingJDBC 分库分表学习项目
 
 **从零到一，通过动手实验掌握 ShardingSphere JDBC 核心分片能力**
